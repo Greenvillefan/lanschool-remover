@@ -1,0 +1,28 @@
+$uninstallPaths = @(
+    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+    "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
+)
+
+$lanSchoolApps = Get-ItemProperty $uninstallPaths -ErrorAction SilentlyContinue | Where-Object {
+    $_.DisplayName -like "*LanSchool*"
+}
+
+if ($lanSchoolApps) {
+    foreach ($app in $lanSchoolApps) {
+        Write-Output "Found: $($app.DisplayName) (Version: $($app.DisplayVersion))"
+        
+        if ($app.PSChildName -match "^\{[0-9A-Fa-f-]+\}$") {
+            $guid = $app.PSChildName
+            Write-Output "Uninstalling via MSI GUID: $guid..."
+            Start-Process "msiexec.exe" -ArgumentList "/x `"$guid`" /qn /norestart" -Wait
+        }
+        elseif ($app.UninstallString) {
+            Write-Output "Executing UninstallString: $($app.UninstallString)..."
+            Start-Process "cmd.exe" -ArgumentList "/c $($app.UninstallString) /qn /norestart" -Wait
+        }
+        
+        Write-Output "Completed removal process for: $($app.DisplayName)"
+    }
+} else {
+    Write-Output "No LanSchool Classic or LanSchool Air installations were found."
+}
